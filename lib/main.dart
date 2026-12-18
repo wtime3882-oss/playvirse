@@ -15,6 +15,11 @@ const String zegoAppSign = '';
 
 bool get isSupabaseReady => supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 
+String _firstLetter(String text) {
+  final trimmed = text.trim();
+  return trimmed.isEmpty ? 'P' : trimmed.substring(0, 1).toUpperCase();
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const PlayvirseApp());
@@ -129,7 +134,8 @@ class _PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
           _playerName = (row['display_name'] as String?) ?? _playerName;
         });
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Supabase sync error: $e');
     } finally {
       if (mounted) setState(() => _syncing = false);
     }
@@ -145,7 +151,9 @@ class _PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
         'display_name': _playerName,
         'coins': safeCoins,
       });
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Supabase save error: $e');
+    }
   }
 
   void _loadAd() {
@@ -195,7 +203,7 @@ class _PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
     if (game.id == 'spy') {
       final updatedCoins = await Navigator.push<int>(
         context,
-        MaterialPageRoute(
+        MaterialPageRoute<int>(
           builder: (_) => SpyGameScreen(
             playerName: _playerName,
             initialCoins: _coins,
@@ -218,7 +226,7 @@ class _PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
   Future<void> _openRoom(VoiceRoomItem room) async {
     final updatedCoins = await Navigator.push<int>(
       context,
-      MaterialPageRoute(
+      MaterialPageRoute<int>(
         builder: (_) => PartyRoomScreen(
           room: room,
           playerId: _playerId,
@@ -290,6 +298,7 @@ class _PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
   }
 
   Widget _buildHeader() {
+    final coinText = _syncing ? '...' : '$_coins';
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -319,7 +328,6 @@ class _PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
                   ),
-                  const SizedBox(height: 2),
                   Text(
                     isSupabaseReady ? 'Lv.1 • Cloud Sync ON' : 'Lv.1 • Avatar tap karein',
                     style: const TextStyle(fontSize: 12, color: Colors.white70),
@@ -337,8 +345,4 @@ class _PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.monetization_on, color: Colors.amber, size: 17),
-                const SizedBox(width: 4),
-                Text(
-                  _syncing ? '...' : '$_coins',
-                  
+                
