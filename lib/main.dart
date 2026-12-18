@@ -48,7 +48,7 @@ class LobbyScreen extends StatefulWidget {
 
 class _LobbyScreenState extends State<LobbyScreen> {
   int coins = 100;
-  String playerName = 'Player_${1000 + Random().nextInt(9000)}';
+  late String playerName = 'Player_${1000 + Random().nextInt(9000)}';
   late final String playerId =
       'pv_${playerName.toLowerCase().replaceAll(' ', '_')}';
   bool _syncing = false;
@@ -186,7 +186,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
           ),
         ],
       ),
-    );
+    ).whenComplete(controller.dispose);
   }
 
   @override
@@ -368,5 +368,4 @@ class _QuizRoomScreenState extends State<QuizRoomScreen> {
     });
   }
 
-  void _addFeed(String message) {
     
