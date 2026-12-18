@@ -290,4 +290,137 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
                     Expanded(
                       child: GestureDetector(
                         onTap: editName,
+                                                child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(playerName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
+                            Text(isSupabaseReady ? 'Lv.1 • Cloud Sync ON' : 'Lv.1 • Avatar tap karein', style: const TextStyle(fontSize: 12, color: Colors.white70)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                      decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(24), border: Border.all(color: Colors.amberAccent)),
+                      child: Row(children: [const Icon(Icons.monetization_on, color: Colors.amber, size: 17), const SizedBox(width: 4), Text(syncing ? '...' : '$coins', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white))]),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              if (tabIndex == 0) ...[
+                InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: watchAd,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFEF4444)]), borderRadius: BorderRadius.circular(18)),
+                    child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.play_circle_fill, color: Colors.white), SizedBox(width: 8), Text('Watch Ad (+50 Virtual Coins)', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white))]),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text('Party Games', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 10),
+                GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  childAspectRatio: 1.18,
+                  children: [
+                    for (final g in kPartyGames)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () => openGame(g),
+                        child: Container(
+                          padding: const EdgeInsets.all(13),
+                          decoration: BoxDecoration(gradient: LinearGradient(colors: [g.startColor, g.endColor]), borderRadius: BorderRadius.circular(20)),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Icon(g.icon, color: Colors.white, size: 24), Text(g.playersLabel, style: const TextStyle(fontSize: 9, color: Colors.white))]),
+                              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(g.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white)), Text(g.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.white70))]),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                const Text('Hot Voice Rooms', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 10),
+                buildRoomsList(),
+              ],
+              if (tabIndex == 1) buildRoomsList(),
+              if (tabIndex == 2) ...[
+                Row(
+                  children: [
+                    Expanded(child: TextField(controller: postCtrl, decoration: InputDecoration(hintText: 'Apna moment share karein...', filled: true, fillColor: const Color(0xFF211A44), isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none)), onSubmitted: (v) => publishPost())),
+                    const SizedBox(width: 8),
+                    FilledButton(onPressed: publishPost, child: const Text('Post')),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                for (var i = 0; i < posts.length; i++)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(color: const Color(0xFF211A44), borderRadius: BorderRadius.circular(18)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [CircleAvatar(radius: 15, child: Text(firstChar(posts[i].authorName))), const SizedBox(width: 8), Expanded(child: Text(posts[i].authorName, style: const TextStyle(fontWeight: FontWeight.bold))), Text(posts[i].timeAgo, style: const TextStyle(fontSize: 11, color: Colors.white54))]),
+                        const SizedBox(height: 8),
+                        Text(posts[i].caption),
+                        const SizedBox(height: 6),
+                        InkWell(onTap: () => setState(() => posts[i] = posts[i].toggleLike()), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(posts[i].isLiked ? Icons.favorite : Icons.favorite_border, color: posts[i].isLiked ? Colors.pinkAccent : Colors.white60, size: 18), const SizedBox(width: 4), Text('${posts[i].likes}')])),
+                      ],
+                    ),
+                  ),
+              ],
+              if (tabIndex == 3)
+                for (final c in chats)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    decoration: BoxDecoration(color: const Color(0xFF211A44), borderRadius: BorderRadius.circular(16)),
+                    child: ListTile(leading: CircleAvatar(child: Text(firstChar(c.$1))), title: Text(c.$1, style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text(c.$2), trailing: Text(c.$3, style: const TextStyle(fontSize: 11, color: Colors.white54))),
+                  ),
+              if (tabIndex == 4)
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(color: const Color(0xFF211A44), borderRadius: BorderRadius.circular(22)),
+                  child: Column(
+                    children: [
+                      AvatarBadge(style: avatar, radius: 40),
+                      const SizedBox(height: 12),
+                      Text(playerName, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      Text('Virtual Coins: $coins', style: const TextStyle(color: Colors.amber)),
+                      const SizedBox(height: 14),
+                      Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [FilledButton.icon(onPressed: customizeAvatar, icon: const Icon(Icons.face), label: const Text('Avatar Style')), FilledButton.tonalIcon(onPressed: editName, icon: const Icon(Icons.edit), label: const Text('Edit Name'))]),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: const Color(0xFF191236),
+        selectedIndex: tabIndex,
+        onDestinationSelected: (i) => setState(() => tabIndex = i),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.sports_esports), label: 'Games'),
+          NavigationDestination(icon: Icon(Icons.mic), label: 'Rooms'),
+          NavigationDestination(icon: Icon(Icons.explore), label: 'Square'),
+          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), label: 'Chat'),
+          NavigationDestination(icon: Icon(Icons.person), label: 'Me'),
+        ],
+      ),
+    );
+  }
+}
+
                         
