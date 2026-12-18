@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'games/spy_game_screen.dart';
+import 'games/draw_guess_screen.dart';
 import 'models/playvirse_models.dart';
 import 'screens/party_room_screen.dart';
 import 'widgets/avatar_badge.dart';
@@ -171,6 +172,16 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
       if (res != null) await saveCoins(res);
       return;
     }
+        if (game.id == 'draw') {
+      final res = await Navigator.push<int>(
+        context,
+        MaterialPageRoute<int>(
+          builder: (ctx) => DrawGuessScreen(playerName: playerName, initialCoins: coins),
+        ),
+      );
+      if (res != null) await saveCoins(res);
+      return;
+        }
     if (game.id == 'quiz') {
       await openRoom(kVoiceRooms.first);
       return;
