@@ -81,11 +81,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
     if (mounted) setState(() => coins = safeCoins);
     if (!isSupabaseReady) return;
     try {
-      await Supabase.instance.client.from('profiles').upsert({
-        'id': playerId,
-        'display_name': playerName,
-        'coins': safeCoins,
-      });
+      await Supabase.instance.client.from('profiles').upsert({'id': playerId, 'display_name': playerName, 'coins': safeCoins});
     } catch (_) {}
   }
 
@@ -111,9 +107,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
   void watchAd() {
     final ad = rewardedAd;
     if (ad == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ad load ho raha hai, thodi der baad try karein.')),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ad load ho raha hai, thodi der baad try karein.')));
       loadAd();
       return;
     }
@@ -175,10 +169,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
         title: const Text('Playvirse'),
         actions: [
           IconButton(onPressed: editName, icon: const Icon(Icons.person_outline)),
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Center(child: Text(syncing ? 'Sync...' : 'Coins: $coins')),
-          ),
+          Padding(padding: const EdgeInsets.only(right: 16), child: Center(child: Text(syncing ? 'Sync...' : 'Coins: $coins'))),
         ],
       ),
       body: ListView(
@@ -186,11 +177,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
         children: [
           Text('Player: $playerName • ${isSupabaseReady ? "Cloud Sync ON" : "Local Test Mode"}'),
           const SizedBox(height: 10),
-          FilledButton.icon(
-            onPressed: watchAd,
-            icon: const Icon(Icons.play_circle_outline),
-            label: const Text('Watch Ad (+50 Virtual Coins)'),
-          ),
+          FilledButton.icon(onPressed: watchAd, icon: const Icon(Icons.play_circle_outline), label: const Text('Watch Ad (+50 Virtual Coins)')),
           const SizedBox(height: 16),
           for (final r in rooms)
             Card(
@@ -200,18 +187,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                 subtitle: Text('${r.$3} • Entertainment Only (No Cash-out)'),
                 trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                 onTap: () async {
-                  final next = await Navigator.push<int>(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => QuizRoomScreen(
-                        roomId: r.$1,
-                        roomName: r.$2,
-                        playerId: playerId,
-                        playerName: playerName,
-                        initialCoins: coins,
-                      ),
-                    ),
-                  );
+                  final next = await Navigator.push<int>(context, MaterialPageRoute(builder: (_) => QuizRoomScreen(roomId: r.$1, roomName: r.$2, playerId: playerId, playerName: playerName, initialCoins: coins)));
                   if (next != null) await saveCoins(next);
                 },
               ),
@@ -221,21 +197,13 @@ class _LobbyScreenState extends State<LobbyScreen> {
     );
   }
 }
-
 class QuizRoomScreen extends StatefulWidget {
   final String roomId;
   final String roomName;
   final String playerId;
   final String playerName;
   final int initialCoins;
-  const QuizRoomScreen({
-    super.key,
-    required this.roomId,
-    required this.roomName,
-    required this.playerId,
-    required this.playerName,
-    required this.initialCoins,
-  });
+  const QuizRoomScreen({super.key, required this.roomId, required this.roomName, required this.playerId, required this.playerName, required this.initialCoins});
   @override
   State<QuizRoomScreen> createState() => _QuizRoomScreenState();
 }
@@ -271,10 +239,7 @@ class _QuizRoomScreenState extends State<QuizRoomScreen> {
     timer?.cancel();
     timeLeft = 15;
     timer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) {
-        t.cancel();
-        return;
-      }
+      if (!mounted) return t.cancel();
       setState(() {
         if (timeLeft <= 1) {
           addFeed('Time up! Agla sawal shuru.');
@@ -290,12 +255,8 @@ class _QuizRoomScreenState extends State<QuizRoomScreen> {
   void answer(int picked) {
     final q = questions[qIndex];
     setState(() {
-      if (picked == q.$3) {
-        coins += 10;
-        addFeed('${widget.playerName}: Sahi jawab! +10 coins');
-      } else {
-        addFeed('${widget.playerName}: Galat jawab, agla try karein.');
-      }
+      coins += picked == q.$3 ? 10 : 0;
+      addFeed(picked == q.$3 ? '${widget.playerName}: Sahi jawab! +10 coins' : '${widget.playerName}: Galat jawab, agla try karein.');
       qIndex = (qIndex + 1) % questions.length;
     });
     startTimer();
@@ -324,13 +285,56 @@ class _QuizRoomScreenState extends State<QuizRoomScreen> {
       setState(() => addFeed('Live voice ke liye ZEGOCLOUD App ID/Sign dalna hoga.'));
       return;
     }
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ZegoUIKitPrebuiltLiveAudioRoom(
-          appID: zegoAppId,
-          appSign: zegoAppSign,
-          userID: widget.playerId,
-          userName: widget.playerName,
-          roomID: widget.roomId,
-          config: asHost
+    final cfg = asHost ? ZegoUIKitPrebuiltLiveAudioRoomConfig.host() : ZegoUIKitPrebuiltLiveAudioRoomConfig.audience();
+    Navigator.push(context, MaterialPageRoute(builder: (_) => ZegoUIKitPrebuiltLiveAudioRoom(appID: zegoAppId, appSign: zegoAppSign, userID: widget.playerId, userName: widget.playerName, roomID: widget.roomId, config: cfg)));
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    chatCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = questions[qIndex];
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.pop(context, coins);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(widget.roomName),
+          actions: [
+            IconButton(onPressed: () => openVoice(true), icon: const Icon(Icons.mic)),
+            IconButton(onPressed: () => openVoice(false), icon: const Icon(Icons.headphones)),
+            Padding(padding: const EdgeInsets.only(right: 12), child: Center(child: Text('Coins: $coins'))),
+          ],
+        ),
+        body: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [CircleAvatar(radius: 20, child: Text('S1')), CircleAvatar(radius: 20, child: Text('S2')), CircleAvatar(radius: 20, child: Text('S3')), CircleAvatar(radius: 20, child: Text('S4')), CircleAvatar(radius: 20, child: Icon(Icons.mic_none))]),
+              const SizedBox(height: 10),
+              LinearProgressIndicator(value: timeLeft / 15),
+              const SizedBox(height: 6),
+              Text('Sawal ${qIndex + 1}/${questions.length} • ${timeLeft}s baki'),
+              const SizedBox(height: 8),
+              Text(q.$1, style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              for (var i = 0; i < q.$2.length; i++) Padding(padding: const EdgeInsets.only(bottom: 6), child: OutlinedButton(onPressed: () => answer(i), child: Text(q.$2[i]))),
+              Row(children: [Expanded(child: FilledButton.tonal(onPressed: () => sendGift('Rose', 20), child: const Text('Rose (20)'))), const SizedBox(width: 8), Expanded(child: FilledButton.tonal(onPressed: () => sendGift('Crown', 50), child: const Text('Crown (50)')))]),
+              const SizedBox(height: 8),
+              Expanded(child: ListView.builder(reverse: true, itemCount: feed.length, itemBuilder: (_, i) => Text(feed[i], style: Theme.of(context).textTheme.bodySmall))),
+              Row(children: [Expanded(child: TextField(controller: chatCtrl, decoration: const InputDecoration(hintText: 'Room chat likhein...', isDense: true), onSubmitted: (_) => sendChat())), IconButton(onPressed: sendChat, icon: const Icon(Icons.send))]),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
