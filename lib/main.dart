@@ -3,9 +3,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:zego_uikit_prebuilt_live_audio_room/zego_uikit_prebuilt_live_audio_room.dart';
 import 'games/spy_game_screen.dart';
 import 'models/playvirse_models.dart';
+import 'screens/party_room_screen.dart';
 import 'widgets/avatar_badge.dart';
 
 const String supabaseUrl = '';
@@ -50,10 +50,7 @@ class PlayvirseApp extends StatelessWidget {
         useMaterial3: true,
         brightness: Brightness.dark,
         scaffoldBackgroundColor: const Color(0xFF140F2D),
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF8B5CF6),
-          brightness: Brightness.dark,
-        ),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8B5CF6), brightness: Brightness.dark),
       ),
       home: const PlayvirseHomeShell(),
     );
@@ -79,20 +76,8 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
   static const String testAdId = 'ca-app-pub-3940256099942544/5224354917';
   final TextEditingController postCtrl = TextEditingController();
   final List<SquarePostItem> posts = [
-    const SquarePostItem(
-      id: 'p1',
-      authorName: 'Aarav',
-      timeAgo: '2m ago',
-      caption: "Who's the Spy room open hai!",
-      likes: 12,
-    ),
-    const SquarePostItem(
-      id: 'p2',
-      authorName: 'Meera',
-      timeAgo: '15m ago',
-      caption: 'GK Rapid Fire me 6/6 sahi jawab!',
-      likes: 19,
-    ),
+    const SquarePostItem(id: 'p1', authorName: 'Aarav', timeAgo: '2m ago', caption: "Who's the Spy room open hai!", likes: 12),
+    const SquarePostItem(id: 'p2', authorName: 'Meera', timeAgo: '15m ago', caption: 'GK Rapid Fire me 6/6 sahi jawab!', likes: 19),
   ];
   static const List<(String, String, String)> chats = [
     ('Aarav', 'Agla Spy round start karein?', 'Now'),
@@ -112,17 +97,9 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
     if (mounted) setState(() => syncing = true);
     try {
       final db = Supabase.instance.client;
-      final row = await db
-          .from('profiles')
-          .select('coins, display_name')
-          .eq('id', playerId)
-          .maybeSingle();
+      final row = await db.from('profiles').select('coins, display_name').eq('id', playerId).maybeSingle();
       if (row == null) {
-        await db.from('profiles').insert({
-          'id': playerId,
-          'display_name': playerName,
-          'coins': coins,
-        });
+        await db.from('profiles').insert({'id': playerId, 'display_name': playerName, 'coins': coins});
       } else if (mounted) {
         setState(() {
           coins = (row['coins'] as int?) ?? coins;
@@ -141,11 +118,7 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
     if (mounted) setState(() => coins = safe);
     if (!isSupabaseReady) return;
     try {
-      await Supabase.instance.client.from('profiles').upsert({
-        'id': playerId,
-        'display_name': playerName,
-        'coins': safe,
-      });
+      await Supabase.instance.client.from('profiles').upsert({'id': playerId, 'display_name': playerName, 'coins': safe});
     } catch (e) {
       debugPrint('Supabase save error: $e');
     }
@@ -173,9 +146,7 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
   void watchAd() {
     final ad = rewardedAd;
     if (ad == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ad load ho raha hai, thodi der baad try karein.')),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ad load ho raha hai, thodi der baad try karein.')));
       loadAd();
       return;
     }
@@ -196,12 +167,7 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
 
   Future<void> openGame(PartyGameItem game) async {
     if (game.id == 'spy') {
-      final res = await Navigator.push<int>(
-        context,
-        MaterialPageRoute<int>(
-          builder: (ctx) => SpyGameScreen(playerName: playerName, initialCoins: coins),
-        ),
-      );
+      final res = await Navigator.push<int>(context, MaterialPageRoute<int>(builder: (ctx) => SpyGameScreen(playerName: playerName, initialCoins: coins)));
       if (res != null) await saveCoins(res);
       return;
     }
@@ -210,9 +176,7 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
       return;
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${game.title} agle update me add hoga!')),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${game.title} agle update me add hoga!')));
   }
 
   Future<void> openRoom(VoiceRoomItem room) async {
@@ -225,6 +189,8 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
           playerName: playerName,
           avatar: avatar,
           initialCoins: coins,
+          zegoAppId: zegoAppId,
+          zegoAppSign: zegoAppSign,
         ),
       ),
     );
@@ -266,18 +232,7 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
     final text = postCtrl.text.trim();
     if (text.isEmpty) return;
     postCtrl.clear();
-    setState(() {
-      posts.insert(
-        0,
-        SquarePostItem(
-          id: 'p_${DateTime.now().millisecondsSinceEpoch}',
-          authorName: playerName,
-          timeAgo: 'Just now',
-          caption: text,
-          likes: 0,
-        ),
-      );
-    });
+    setState(() => posts.insert(0, SquarePostItem(id: 'p_${DateTime.now().millisecondsSinceEpoch}', authorName: playerName, timeAgo: 'Just now', caption: text, likes: 0)));
   }
 
   @override
@@ -294,45 +249,21 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
           Container(
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFF211A44),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Colors.white12),
-            ),
+            decoration: BoxDecoration(color: const Color(0xFF211A44), borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white12)),
             child: Row(
               children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: [r.startColor, r.endColor]),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(Icons.mic, color: Colors.white),
-                ),
+                Container(width: 46, height: 46, decoration: BoxDecoration(gradient: LinearGradient(colors: [r.startColor, r.endColor]), borderRadius: BorderRadius.circular(14)), child: const Icon(Icons.mic, color: Colors.white)),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        r.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                      ),
-                      Text(
-                        'Host: ${r.hostName} • ${r.activeSeats}/${r.maxSeats} Seats',
-                        style: const TextStyle(fontSize: 12, color: Colors.white60),
-                      ),
+                      Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                      Text('Host: ${r.hostName} • ${r.activeSeats}/${r.maxSeats} Seats', style: const TextStyle(fontSize: 12, color: Colors.white60)),
                     ],
                   ),
                 ),
-                FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFFEC4899)),
-                  onPressed: () => openRoom(r),
-                  child: const Text('Join'),
-                ),
+                FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFFEC4899)), onPressed: () => openRoom(r), child: const Text('Join')),
               ],
             ),
           ),
@@ -344,4 +275,19 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF1A123B), Color(0xFF110C26)], begin: Alignment.topCenter, end: Alignment.bottomCenter)),
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF4C1D95), Color(0xFF7E22CE), Color(0xFFDB2777)]), borderRadius: BorderRadius.circular(22)),
+                child: Row(
+                  children: [
+                    GestureDetector(onTap: customizeAvatar, child: AvatarBadge(style: avatar, radius: 24)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: editName,
+                        
