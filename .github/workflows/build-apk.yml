@@ -171,7 +171,7 @@ jobs:
               groovy.write_text(g, encoding="utf-8")
           PY
 
-      - name: Fetch packages, patch legacy jcenter(), and check Dart code
+      - name: Fetch packages, patch plugins (jcenter + compileSdk 37), and check Dart code
         run: |
           flutter pub get
           python3 - <<'PY'
@@ -186,6 +186,18 @@ jobs:
                   for gradle_file in hosted.glob(pattern):
                       content = gradle_file.read_text(encoding="utf-8", errors="ignore")
                       updated = re.sub(r'\bjcenter\s*\(\s*\)', 'mavenCentral()', content)
+                      updated = re.sub(
+                          r'^(\s*compileSdkVersion)\s+\d+\s*$',
+                          r'\1 37',
+                          updated,
+                          flags=re.MULTILINE,
+                      )
+                      updated = re.sub(
+                          r'^(\s*compileSdk)\s*=?\s*\d+\s*$',
+                          r'\1 = 37' if gradle_file.suffix == ".kts" else r'\1 37',
+                          updated,
+                          flags=re.MULTILINE,
+                      )
                       if updated != content:
                           gradle_file.write_text(updated, encoding="utf-8")
           PY
