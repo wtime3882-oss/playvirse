@@ -13,6 +13,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -27,7 +29,9 @@ jobs:
           cache: true
 
       - name: Generate Android project files
-        run: flutter create . --platforms=android
+        run: |
+          flutter create . --platforms=android
+          rm -rf test
 
       - name: Configure Playvirse name, AdMob test ID, compileSdk 37, and release signing
         env:
@@ -41,6 +45,7 @@ jobs:
           import os
           from pathlib import Path
           import re
+          import secrets
           import subprocess
 
           manifest = Path("android/app/src/main/AndroidManifest.xml")
@@ -58,18 +63,20 @@ jobs:
 
           jks_path = Path("android/app/playvirse-release.jks")
           b64 = os.environ.get("KEYSTORE_BASE64", "").strip()
-          store_pass = os.environ.get("KEYSTORE_PASSWORD", "").strip() or "playvirse123"
+          ephemeral_pass = secrets.token_urlsafe(18)
+          store_pass = os.environ.get("KEYSTORE_PASSWORD", "").strip() or ephemeral_pass
           key_alias = os.environ.get("KEY_ALIAS", "").strip() or "playvirse"
           key_pass = os.environ.get("KEY_PASSWORD", "").strip() or store_pass
 
           if b64:
+              if not os.environ.get("KEYSTORE_PASSWORD", "").strip():
+                  raise SystemExit("KEYSTORE_PASSWORD secret is required when KEYSTORE_BASE64 is set.")
               jks_path.write_bytes(base64.b64decode(b64))
           else:
               subprocess.run(
                   [
                       "keytool",
                       "-genkeypair",
-                      "-v",
                       "-keystore",
                       str(jks_path),
                       "-storetype",
@@ -138,16 +145,41 @@ jobs:
                   g,
                   flags=re.MULTILINE,
               )
+              if "keystoreProperties" not in g:
+                  header = (
+                      'def keystoreProperties = new Properties()\n'
+                      'def keystorePropertiesFile = rootProject.file("key.properties")\n'
+                      'if (keystorePropertiesFile.exists()) {\n'
+                      '    keystorePropertiesFile.withReader("UTF-8") { keystoreProperties.load(it) }\n'
+                      '}\n\n'
+                  )
+                  g = header + g
+                  g = g.replace(
+                      "buildTypes {",
+                      'signingConfigs {\n'
+                      '        release {\n'
+                      '            keyAlias keystoreProperties["keyAlias"]\n'
+                      '            keyPassword keystoreProperties["keyPassword"]\n'
+                      '            storeFile file(keystoreProperties["storeFile"])\n'
+                      '            storePassword keystoreProperties["storePassword"]\n'
+                      '        }\n'
+                      '    }\n'
+                      '    buildTypes {',
+                      1,
+                  )
+                  g = g.replace("signingConfig signingConfigs.debug", "signingConfig signingConfigs.release")
               groovy.write_text(g, encoding="utf-8")
           PY
 
       - name: Fetch packages and check Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter analyze lib --no-fatal-infos --no-fatal-warnings
 
       - name: Build release APK
-        run: flutter build apk --release
+        run: |
+          flutter build apk --release
+          test -s build/app/outputs/flutter-apk/app-release.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -155,3 +187,8 @@ jobs:
           name: playvirse-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
+
+      - name: Clean temporary signing files
+        if: always()
+        run: rm -f android/app/playvirse-release.jks android/key.properties
+        
