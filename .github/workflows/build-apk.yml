@@ -244,3 +244,5 @@ jobs:
 
       - name: Clean temporary signing files
         if: always()
+        run: rm -f android/app/playvirse-release.jks android/key.properties
+                
