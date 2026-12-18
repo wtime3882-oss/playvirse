@@ -171,9 +171,24 @@ jobs:
               groovy.write_text(g, encoding="utf-8")
           PY
 
-      - name: Fetch packages and check Dart code
+      - name: Fetch packages, patch legacy jcenter(), and check Dart code
         run: |
           flutter pub get
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          import re
+
+          pub_cache = Path(os.environ.get("PUB_CACHE") or (Path.home() / ".pub-cache"))
+          hosted = pub_cache / "hosted"
+          if hosted.exists():
+              for pattern in ("**/*.gradle", "**/*.gradle.kts"):
+                  for gradle_file in hosted.glob(pattern):
+                      content = gradle_file.read_text(encoding="utf-8", errors="ignore")
+                      updated = re.sub(r'\bjcenter\s*\(\s*\)', 'mavenCentral()', content)
+                      if updated != content:
+                          gradle_file.write_text(updated, encoding="utf-8")
+          PY
           flutter analyze lib --no-fatal-infos --no-fatal-warnings
 
       - name: Build release APK
