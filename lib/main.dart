@@ -14,11 +14,23 @@ bool get isSupabaseReady => supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await MobileAds.instance.initialize();
-  if (isSupabaseReady) {
-    await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
-  }
   runApp(const PlayvirseApp());
+  unawaited(_initServices());
+}
+
+Future<void> _initServices() async {
+  try {
+    await MobileAds.instance.initialize();
+  } catch (e) {
+    debugPrint('MobileAds init error: $e');
+  }
+  if (isSupabaseReady) {
+    try {
+      await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
+    } catch (e) {
+      debugPrint('Supabase init error: $e');
+    }
+  }
 }
 
 class PlayvirseApp extends StatelessWidget {
