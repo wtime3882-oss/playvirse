@@ -1,0 +1,84 @@
+name: Build Playvirse APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: playvirse-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project files
+        run: flutter create . --platforms=android
+
+      - name: Configure Playvirse name, AdMob test ID, and compileSdk 37
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text(encoding="utf-8")
+          text = re.sub(r'android:label="[^"]*"', 'android:label="Playvirse"', text, count=1)
+          if "com.google.android.gms.ads.APPLICATION_ID" not in text:
+              meta = (
+                  '        <meta-data\n'
+                  '            android:name="com.google.android.gms.ads.APPLICATION_ID"\n'
+                  '            android:value="ca-app-pub-3940256099942544~3347511713" />\n'
+                  '    </application>'
+              )
+              text = text.replace("    </application>", meta, 1)
+          manifest.write_text(text, encoding="utf-8")
+
+          kts = Path("android/app/build.gradle.kts")
+          if kts.exists():
+              g = kts.read_text(encoding="utf-8")
+              g = re.sub(r'^\s*compileSdk\s*=.*$', '    compileSdk = 37', g, flags=re.MULTILINE)
+              kts.write_text(g, encoding="utf-8")
+
+          groovy = Path("android/app/build.gradle")
+          if groovy.exists():
+              g = groovy.read_text(encoding="utf-8")
+              g = re.sub(
+                  r'^\s*compileSdk(?:Version)?\s*=?\s*.*$',
+                  '    compileSdkVersion 37',
+                  g,
+                  flags=re.MULTILINE,
+              )
+              groovy.write_text(g, encoding="utf-8")
+          PY
+
+      - name: Fetch packages and check Dart code
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: playvirse-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
+          
