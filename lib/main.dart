@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:zego_uikit_prebuilt_live_audio_room/zego_uikit_prebuilt_live_audio_room.dart';
+import 'games/spy_game_screen.dart';
+import 'models/playvirse_models.dart';
+import 'widgets/avatar_badge.dart';
 
 const String supabaseUrl = '';
 const String supabaseAnonKey = '';
@@ -35,114 +38,212 @@ Future<void> _initServices() async {
 
 class PlayvirseApp extends StatelessWidget {
   const PlayvirseApp({super.key});
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Playvirse',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark(useMaterial3: true),
-      home: const LobbyScreen(),
+      theme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: const Color(0xFF140F2D),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF8B5CF6),
+          brightness: Brightness.dark,
+        ),
+      ),
+      home: const PlayvirseHomeShell(),
     );
   }
 }
 
-class LobbyScreen extends StatefulWidget {
-  const LobbyScreen({super.key});
+class PlayvirseHomeShell extends StatefulWidget {
+  const PlayvirseHomeShell({super.key});
+
   @override
-  State<LobbyScreen> createState() => _LobbyScreenState();
+  State<PlayvirseHomeShell> createState() => _PlayvirseHomeShellState();
 }
 
-class _LobbyScreenState extends State<LobbyScreen> {
-  int coins = 100;
-  late String playerName = 'Player_${1000 + Random().nextInt(9000)}';
-  late final String playerId = 'pv_${playerName.toLowerCase()}';
-  bool syncing = false;
-  RewardedAd? rewardedAd;
-  bool loadingAd = false;
-  static const String testAdId = 'ca-app-pub-3940256099942544/5224354917';
+class _PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
+  int _tabIndex = 0;
+  int _coins = 100;
+  AvatarStyle _avatar = const AvatarStyle();
+  late String _playerName = 'Player_${1000 + Random().nextInt(9000)}';
+  late final String _playerId = 'pv_${_playerName.toLowerCase()}';
+  bool _syncing = false;
+  RewardedAd? _rewardedAd;
+  bool _loadingAd = false;
+  static const String _testAdId = 'ca-app-pub-3940256099942544/5224354917';
+
+  final TextEditingController _postCtrl = TextEditingController();
+  final List<SquarePostItem> _posts = [
+    const SquarePostItem(
+      id: 'p1',
+      authorName: 'Aarav',
+      timeAgo: '2m ago',
+      caption: 'Who\'s the Spy room open hai, 2 seats khali hain!',
+      likes: 12,
+    ),
+    const SquarePostItem(
+      id: 'p2',
+      authorName: 'Meera',
+      timeAgo: '15m ago',
+      caption: 'GK Rapid Fire me aaj 6/6 sahi jawab diye.',
+      likes: 19,
+    ),
+  ];
+
+  final List<(String, String, String)> _chats = const [
+    ('Aarav', 'Agla Spy round start karein?', 'Now'),
+    ('Meera', 'Rose gift ke liye thanks!', '8m'),
+    ('Rohan', 'Raat 9 baje mic party room me milte hain.', '1h'),
+  ];
 
   @override
   void initState() {
     super.initState();
-    loadAd();
-    syncCloud();
+    _loadAd();
+    _syncCloud();
   }
 
-  Future<void> syncCloud() async {
+  Future<void> _syncCloud() async {
     if (!isSupabaseReady) return;
-    if (mounted) setState(() => syncing = true);
+    if (mounted) setState(() => _syncing = true);
     try {
       final db = Supabase.instance.client;
-      final row = await db.from('profiles').select('coins, display_name').eq('id', playerId).maybeSingle();
+      final row = await db
+          .from('profiles')
+          .select('coins, display_name')
+          .eq('id', _playerId)
+          .maybeSingle();
       if (row == null) {
-        await db.from('profiles').insert({'id': playerId, 'display_name': playerName, 'coins': coins});
+        await db.from('profiles').insert({
+          'id': _playerId,
+          'display_name': _playerName,
+          'coins': _coins,
+        });
       } else if (mounted) {
         setState(() {
-          coins = (row['coins'] as int?) ?? coins;
-          playerName = (row['display_name'] as String?) ?? playerName;
+          _coins = (row['coins'] as int?) ?? _coins;
+          _playerName = (row['display_name'] as String?) ?? _playerName;
         });
       }
     } catch (_) {
     } finally {
-      if (mounted) setState(() => syncing = false);
+      if (mounted) setState(() => _syncing = false);
     }
   }
 
-  Future<void> saveCoins(int nextCoins) async {
+  Future<void> _saveCoins(int nextCoins) async {
     final safeCoins = nextCoins < 0 ? 0 : nextCoins;
-    if (mounted) setState(() => coins = safeCoins);
+    if (mounted) setState(() => _coins = safeCoins);
     if (!isSupabaseReady) return;
     try {
-      await Supabase.instance.client.from('profiles').upsert({'id': playerId, 'display_name': playerName, 'coins': safeCoins});
+      await Supabase.instance.client.from('profiles').upsert({
+        'id': _playerId,
+        'display_name': _playerName,
+        'coins': safeCoins,
+      });
     } catch (_) {}
   }
 
-  void loadAd() {
-    if (loadingAd) return;
-    loadingAd = true;
+  void _loadAd() {
+    if (_loadingAd) return;
+    _loadingAd = true;
     RewardedAd.load(
-      adUnitId: testAdId,
+      adUnitId: _testAdId,
       request: const AdRequest(),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
         onAdLoaded: (ad) {
-          rewardedAd = ad;
-          loadingAd = false;
+          _rewardedAd = ad;
+          _loadingAd = false;
         },
         onAdFailedToLoad: (_) {
-          rewardedAd = null;
-          loadingAd = false;
+          _rewardedAd = null;
+          _loadingAd = false;
         },
       ),
     );
   }
 
-  void watchAd() {
-    final ad = rewardedAd;
+  void _watchAd() {
+    final ad = _rewardedAd;
     if (ad == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ad load ho raha hai, thodi der baad try karein.')));
-      loadAd();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ad load ho raha hai, thodi der baad try karein.')),
+      );
+      _loadAd();
       return;
     }
     ad.fullScreenContentCallback = FullScreenContentCallback(
       onAdDismissedFullScreenContent: (a) {
         a.dispose();
-        rewardedAd = null;
-        loadAd();
+        _rewardedAd = null;
+        _loadAd();
       },
       onAdFailedToShowFullScreenContent: (a, _) {
         a.dispose();
-        rewardedAd = null;
-        loadAd();
+        _rewardedAd = null;
+        _loadAd();
       },
     );
-    ad.show(onUserEarnedReward: (_, __) => saveCoins(coins + 50));
+    ad.show(onUserEarnedReward: (_, __) => _saveCoins(_coins + 50));
   }
 
-  void editName() {
-    final ctrl = TextEditingController(text: playerName);
+  Future<void> _openGame(PartyGameItem game) async {
+    if (game.id == 'spy') {
+      final updatedCoins = await Navigator.push<int>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => SpyGameScreen(
+            playerName: _playerName,
+            initialCoins: _coins,
+          ),
+        ),
+      );
+      if (updatedCoins != null) await _saveCoins(updatedCoins);
+      return;
+    }
+    if (game.id == 'quiz') {
+      await _openRoom(kVoiceRooms.first);
+      return;
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${game.title} agle update me add hoga!')),
+    );
+  }
+
+  Future<void> _openRoom(VoiceRoomItem room) async {
+    final updatedCoins = await Navigator.push<int>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PartyRoomScreen(
+          room: room,
+          playerId: _playerId,
+          playerName: _playerName,
+          avatar: _avatar,
+          initialCoins: _coins,
+        ),
+      ),
+    );
+    if (updatedCoins != null) await _saveCoins(updatedCoins);
+  }
+
+  Future<void> _customizeAvatar() async {
+    final next = await showAvatarCustomizerDialog(context, _avatar);
+    if (next != null && mounted) {
+      setState(() => _avatar = next);
+    }
+  }
+
+  void _editName() {
+    final ctrl = TextEditingController(text: _playerName);
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF1E163B),
         title: const Text('Apna Naam Badlein'),
         content: TextField(controller: ctrl, maxLength: 18),
         actions: [
@@ -151,8 +252,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
             onPressed: () {
               final v = ctrl.text.trim();
               if (v.isNotEmpty) {
-                setState(() => playerName = v);
-                saveCoins(coins);
+                setState(() => _playerName = v);
+                _saveCoins(_coins);
               }
               Navigator.pop(ctx);
             },
@@ -163,190 +264,81 @@ class _LobbyScreenState extends State<LobbyScreen> {
     ).whenComplete(ctrl.dispose);
   }
 
-  @override
-  void dispose() {
-    rewardedAd?.dispose();
-    super.dispose();
+  void _publishPost() {
+    final text = _postCtrl.text.trim();
+    if (text.isEmpty) return;
+    _postCtrl.clear();
+    setState(() {
+      _posts.insert(
+        0,
+        SquarePostItem(
+          id: 'p_${DateTime.now().millisecondsSinceEpoch}',
+          authorName: _playerName,
+          timeAgo: 'Just now',
+          caption: text,
+          likes: 0,
+        ),
+      );
+    });
   }
 
   @override
-  Widget build(BuildContext context) {
-    const rooms = [
-      ('room_gk_1', 'GK Rapid Fire #1', '3/6 Seats'),
-      ('room_bolly_2', 'Bollywood Quiz Room', '2/6 Seats'),
-      ('room_chill_3', 'Chill Voice & Trivia', '1/6 Seats'),
-    ];
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Playvirse'),
-        actions: [
-          IconButton(onPressed: editName, icon: const Icon(Icons.person_outline)),
-          Padding(padding: const EdgeInsets.only(right: 16), child: Center(child: Text(syncing ? 'Sync...' : 'Coins: $coins'))),
-        ],
+  void dispose() {
+    _rewardedAd?.dispose();
+    _postCtrl.dispose();
+    super.dispose();
+  }
+
+  Widget _buildHeader() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF4C1D95), Color(0xFF7E22CE), Color(0xFFDB2777)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      child: Row(
         children: [
-          Text('Player: $playerName • ${isSupabaseReady ? "Cloud Sync ON" : "Local Test Mode"}'),
-          const SizedBox(height: 10),
-          FilledButton.icon(onPressed: watchAd, icon: const Icon(Icons.play_circle_outline), label: const Text('Watch Ad (+50 Virtual Coins)')),
-          const SizedBox(height: 16),
-          for (final r in rooms)
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.mic),
-                title: Text(r.$2),
-                subtitle: Text('${r.$3} • Entertainment Only (No Cash-out)'),
-                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-                onTap: () async {
-                  final next = await Navigator.push<int>(context, MaterialPageRoute(builder: (_) => QuizRoomScreen(roomId: r.$1, roomName: r.$2, playerId: playerId, playerName: playerName, initialCoins: coins)));
-                  if (next != null) await saveCoins(next);
-                },
+          GestureDetector(
+            onTap: _customizeAvatar,
+            child: AvatarBadge(style: _avatar, radius: 24),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: GestureDetector(
+              onTap: _editName,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _playerName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    isSupabaseReady ? 'Lv.1 • Cloud Sync ON' : 'Lv.1 • Avatar tap karein',
+                    style: const TextStyle(fontSize: 12, color: Colors.white70),
+                  ),
+                ],
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-class QuizRoomScreen extends StatefulWidget {
-  final String roomId;
-  final String roomName;
-  final String playerId;
-  final String playerName;
-  final int initialCoins;
-  const QuizRoomScreen({super.key, required this.roomId, required this.roomName, required this.playerId, required this.playerName, required this.initialCoins});
-  @override
-  State<QuizRoomScreen> createState() => _QuizRoomScreenState();
-}
-
-class _QuizRoomScreenState extends State<QuizRoomScreen> {
-  late int coins = widget.initialCoins;
-  int qIndex = 0;
-  int timeLeft = 15;
-  Timer? timer;
-  final TextEditingController chatCtrl = TextEditingController();
-  final List<String> feed = ['Room open! Sahi jawab par +10 virtual coins.'];
-  static const List<(String, List<String>, int)> questions = [
-    ('Bharat ki rajdhani kya hai?', ['Mumbai', 'New Delhi', 'Jaipur', 'Bhopal'], 1),
-    ('Sabse bada grah kaunsa hai?', ['Mars', 'Earth', 'Jupiter', 'Venus'], 2),
-    ('Hockey kis desh ka prasiddh khel hai?', ['India', 'Brazil', 'Norway', 'Egypt'], 0),
-    ('Suraj ke sabse kareeb kaunsa grah hai?', ['Venus', 'Mercury', 'Mars', 'Saturn'], 1),
-    ('ISRO ka mukhyalaya kahan hai?', ['Hyderabad', 'Bengaluru', 'Pune', 'Chennai'], 1),
-    ('Computer ka brain kise kehte hain?', ['RAM', 'CPU', 'Monitor', 'Mouse'], 1),
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    startTimer();
-  }
-
-  void addFeed(String msg) {
-    feed.insert(0, msg);
-    if (feed.length > 6) feed.removeLast();
-  }
-
-  void startTimer() {
-    timer?.cancel();
-    timeLeft = 15;
-    timer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) return t.cancel();
-      setState(() {
-        if (timeLeft <= 1) {
-          addFeed('Time up! Agla sawal shuru.');
-          qIndex = (qIndex + 1) % questions.length;
-          timeLeft = 15;
-        } else {
-          timeLeft -= 1;
-        }
-      });
-    });
-  }
-
-  void answer(int picked) {
-    final q = questions[qIndex];
-    setState(() {
-      coins += picked == q.$3 ? 10 : 0;
-      addFeed(picked == q.$3 ? '${widget.playerName}: Sahi jawab! +10 coins' : '${widget.playerName}: Galat jawab, agla try karein.');
-      qIndex = (qIndex + 1) % questions.length;
-    });
-    startTimer();
-  }
-
-  void sendGift(String name, int cost) {
-    setState(() {
-      if (coins < cost) {
-        addFeed('$name ke liye $cost coins chahiye.');
-      } else {
-        coins -= cost;
-        addFeed('${widget.playerName} ne $name bheja (-$cost coins)');
-      }
-    });
-  }
-
-  void sendChat() {
-    final msg = chatCtrl.text.trim();
-    if (msg.isEmpty) return;
-    chatCtrl.clear();
-    setState(() => addFeed('${widget.playerName}: $msg'));
-  }
-
-  void openVoice(bool asHost) {
-    if (zegoAppId == 0 || zegoAppSign.isEmpty) {
-      setState(() => addFeed('Live voice ke liye ZEGOCLOUD App ID/Sign dalna hoga.'));
-      return;
-    }
-    final cfg = asHost ? ZegoUIKitPrebuiltLiveAudioRoomConfig.host() : ZegoUIKitPrebuiltLiveAudioRoomConfig.audience();
-    Navigator.push(context, MaterialPageRoute(builder: (_) => ZegoUIKitPrebuiltLiveAudioRoom(appID: zegoAppId, appSign: zegoAppSign, userID: widget.playerId, userName: widget.playerName, roomID: widget.roomId, config: cfg)));
-  }
-
-  @override
-  void dispose() {
-    timer?.cancel();
-    chatCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final q = questions[qIndex];
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) Navigator.pop(context, coins);
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(widget.roomName),
-          actions: [
-            IconButton(onPressed: () => openVoice(true), icon: const Icon(Icons.mic)),
-            IconButton(onPressed: () => openVoice(false), icon: const Icon(Icons.headphones)),
-            Padding(padding: const EdgeInsets.only(right: 12), child: Center(child: Text('Coins: $coins'))),
-          ],
-        ),
-        body: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [CircleAvatar(radius: 20, child: Text('S1')), CircleAvatar(radius: 20, child: Text('S2')), CircleAvatar(radius: 20, child: Text('S3')), CircleAvatar(radius: 20, child: Text('S4')), CircleAvatar(radius: 20, child: Icon(Icons.mic_none))]),
-              const SizedBox(height: 10),
-              LinearProgressIndicator(value: timeLeft / 15),
-              const SizedBox(height: 6),
-              Text('Sawal ${qIndex + 1}/${questions.length} • ${timeLeft}s baki'),
-              const SizedBox(height: 8),
-              Text(q.$1, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-              for (var i = 0; i < q.$2.length; i++) Padding(padding: const EdgeInsets.only(bottom: 6), child: OutlinedButton(onPressed: () => answer(i), child: Text(q.$2[i]))),
-              Row(children: [Expanded(child: FilledButton.tonal(onPressed: () => sendGift('Rose', 20), child: const Text('Rose (20)'))), const SizedBox(width: 8), Expanded(child: FilledButton.tonal(onPressed: () => sendGift('Crown', 50), child: const Text('Crown (50)')))]),
-              const SizedBox(height: 8),
-              Expanded(child: ListView.builder(reverse: true, itemCount: feed.length, itemBuilder: (_, i) => Text(feed[i], style: Theme.of(context).textTheme.bodySmall))),
-              Row(children: [Expanded(child: TextField(controller: chatCtrl, decoration: const InputDecoration(hintText: 'Room chat likhein...', isDense: true), onSubmitted: (_) => sendChat())), IconButton(onPressed: sendChat, icon: const Icon(Icons.send))]),
-            ],
           ),
-        ),
-      ),
-    );
-  }
-}
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.black38,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.7)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.monetization_on, color: Colors.amber, size: 17),
+                const SizedBox(width: 4),
+                Text(
+                  _syncing ? '...' : '$_coins',
+                  
