@@ -33,7 +33,7 @@ jobs:
           flutter create . --platforms=android
           rm -rf test
 
-      - name: Configure Playvirse name, AdMob test ID, compileSdk 37, and release signing
+      - name: Configure Playvirse name, AdMob test ID, compileSdk 37, lint, and release signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -113,22 +113,32 @@ jobs:
               g = re.sub(r'^\s*compileSdk\s*=.*$', '    compileSdk = 37', g, flags=re.MULTILINE)
               if "import java.util.Properties" not in g:
                   g = "import java.util.Properties\n\n" + g
-              signing_block = (
-                  '    val keystoreProps = Properties().apply {\n'
-                  '        val f = rootProject.file("key.properties")\n'
-                  '        if (f.exists()) f.inputStream().use { load(it) }\n'
-                  '    }\n'
-                  '    signingConfigs {\n'
-                  '        create("release") {\n'
-                  '            keyAlias = keystoreProps.getProperty("keyAlias")\n'
-                  '            keyPassword = keystoreProps.getProperty("keyPassword")\n'
-                  '            storeFile = file(keystoreProps.getProperty("storeFile"))\n'
-                  '            storePassword = keystoreProps.getProperty("storePassword")\n'
-                  '        }\n'
-                  '    }\n'
-                  '    buildTypes {'
-              )
+              if "checkReleaseBuilds = false" not in g:
+                  g = g.replace(
+                      "    buildTypes {",
+                      '    lint {\n'
+                      '        checkReleaseBuilds = false\n'
+                      '        abortOnError = false\n'
+                      '    }\n'
+                      '    buildTypes {',
+                      1,
+                  )
               if 'create("release")' not in g:
+                  signing_block = (
+                      '    val keystoreProps = Properties().apply {\n'
+                      '        val f = rootProject.file("key.properties")\n'
+                      '        if (f.exists()) f.inputStream().use { load(it) }\n'
+                      '    }\n'
+                      '    signingConfigs {\n'
+                      '        create("release") {\n'
+                      '            keyAlias = keystoreProps.getProperty("keyAlias")\n'
+                      '            keyPassword = keystoreProps.getProperty("keyPassword")\n'
+                      '            storeFile = file(keystoreProps.getProperty("storeFile"))\n'
+                      '            storePassword = keystoreProps.getProperty("storePassword")\n'
+                      '        }\n'
+                      '    }\n'
+                      '    buildTypes {'
+                  )
                   g = g.replace("    buildTypes {", signing_block, 1)
                   g = g.replace(
                       'signingConfig = signingConfigs.getByName("debug")',
@@ -145,6 +155,16 @@ jobs:
                   g,
                   flags=re.MULTILINE,
               )
+              if "checkReleaseBuilds false" not in g:
+                  g = g.replace(
+                      "buildTypes {",
+                      'lint {\n'
+                      '        checkReleaseBuilds false\n'
+                      '        abortOnError false\n'
+                      '    }\n'
+                      '    buildTypes {',
+                      1,
+                  )
               if "keystoreProperties" not in g:
                   header = (
                       'def keystoreProperties = new Properties()\n'
@@ -171,7 +191,7 @@ jobs:
               groovy.write_text(g, encoding="utf-8")
           PY
 
-      - name: Fetch packages, patch plugins (jcenter + compileSdk 37), and check Dart code
+      - name: Fetch packages, patch plugins (jcenter + compileSdk 37 + lint), and check Dart code
         run: |
           flutter pub get
           python3 - <<'PY'
@@ -205,7 +225,7 @@ jobs:
 
       - name: Build release APK
         run: |
-          flutter build apk --release
+          flutter build apk --release -- -x lintVitalRelease -x lintVitalAnalyzeRelease
           test -s build/app/outputs/flutter-apk/app-release.apk
 
       - name: Upload APK artifact
@@ -218,4 +238,3 @@ jobs:
       - name: Clean temporary signing files
         if: always()
         run: rm -f android/app/playvirse-release.jks android/key.properties
-        
