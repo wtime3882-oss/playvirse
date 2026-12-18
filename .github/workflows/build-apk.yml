@@ -33,7 +33,7 @@ jobs:
           flutter create . --platforms=android
           rm -rf test
 
-      - name: Configure Playvirse name, AdMob test ID, compileSdk 37, lint, and release signing
+      - name: Configure Playvirse name, AdMob test ID, lint, R8 off, and release signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -142,7 +142,9 @@ jobs:
                   g = g.replace("    buildTypes {", signing_block, 1)
                   g = g.replace(
                       'signingConfig = signingConfigs.getByName("debug")',
-                      'signingConfig = signingConfigs.getByName("release")',
+                      'signingConfig = signingConfigs.getByName("release")\n'
+                      '            isMinifyEnabled = false\n'
+                      '            isShrinkResources = false',
                   )
               kts.write_text(g, encoding="utf-8")
 
@@ -187,7 +189,12 @@ jobs:
                       '    buildTypes {',
                       1,
                   )
-                  g = g.replace("signingConfig signingConfigs.debug", "signingConfig signingConfigs.release")
+                  g = g.replace(
+                      "signingConfig signingConfigs.debug",
+                      "signingConfig signingConfigs.release\n"
+                      "            minifyEnabled false\n"
+                      "            shrinkResources false",
+                  )
               groovy.write_text(g, encoding="utf-8")
           PY
 
@@ -225,7 +232,7 @@ jobs:
 
       - name: Build release APK
         run: |
-          flutter build apk --release 
+          flutter build apk --release --target-platform android-arm64
           test -s build/app/outputs/flutter-apk/app-release.apk
 
       - name: Upload APK artifact
@@ -237,4 +244,3 @@ jobs:
 
       - name: Clean temporary signing files
         if: always()
-        run: rm -f android/app/playvirse-release.jks android/key.properties
