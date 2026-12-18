@@ -82,7 +82,7 @@ class _PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
       id: 'p1',
       authorName: 'Aarav',
       timeAgo: '2m ago',
-      caption: 'Who\'s the Spy room open hai, 2 seats khali hain!',
+      caption: "Who's the Spy room open hai, 2 seats khali hain!",
       likes: 12,
     ),
     const SquarePostItem(
