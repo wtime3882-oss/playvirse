@@ -33,7 +33,7 @@ jobs:
           flutter create . --platforms=android
           rm -rf test
 
-      - name: Configure Playvirse name, AdMob test ID, lint, R8 off, and release signing
+      - name: Configure Playvirse name, AdMob test ID, permissions, compileSdk 37, lint, and release signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -59,6 +59,20 @@ jobs:
                   '    </application>'
               )
               text = text.replace("    </application>", meta, 1)
+
+          perms = [
+              "android.permission.INTERNET",
+              "android.permission.ACCESS_NETWORK_STATE",
+              "android.permission.RECORD_AUDIO",
+              "android.permission.MODIFY_AUDIO_SETTINGS",
+              "android.permission.BLUETOOTH",
+              "android.permission.BLUETOOTH_CONNECT",
+          ]
+          for perm in perms:
+              tag = f'    <uses-permission android:name="{perm}" />\n'
+              if perm not in text:
+                  text = text.replace("    <application", tag + "    <application", 1)
+
           manifest.write_text(text, encoding="utf-8")
 
           jks_path = Path("android/app/playvirse-release.jks")
@@ -142,9 +156,7 @@ jobs:
                   g = g.replace("    buildTypes {", signing_block, 1)
                   g = g.replace(
                       'signingConfig = signingConfigs.getByName("debug")',
-                      'signingConfig = signingConfigs.getByName("release")\n'
-                      '            isMinifyEnabled = false\n'
-                      '            isShrinkResources = false',
+                      'signingConfig = signingConfigs.getByName("release")',
                   )
               kts.write_text(g, encoding="utf-8")
 
@@ -189,16 +201,11 @@ jobs:
                       '    buildTypes {',
                       1,
                   )
-                  g = g.replace(
-                      "signingConfig signingConfigs.debug",
-                      "signingConfig signingConfigs.release\n"
-                      "            minifyEnabled false\n"
-                      "            shrinkResources false",
-                  )
+                  g = g.replace("signingConfig signingConfigs.debug", "signingConfig signingConfigs.release")
               groovy.write_text(g, encoding="utf-8")
           PY
 
-      - name: Fetch packages, patch plugins (jcenter + compileSdk 37 + lint), and check Dart code
+      - name: Fetch packages, patch plugins (jcenter + compileSdk 37), and check Dart code
         run: |
           flutter pub get
           python3 - <<'PY'
@@ -232,7 +239,7 @@ jobs:
 
       - name: Build release APK
         run: |
-          flutter build apk --release --target-platform android-arm64
+          flutter build apk --release
           test -s build/app/outputs/flutter-apk/app-release.apk
 
       - name: Upload APK artifact
@@ -245,4 +252,4 @@ jobs:
       - name: Clean temporary signing files
         if: always()
         run: rm -f android/app/playvirse-release.jks android/key.properties
-                
+        
