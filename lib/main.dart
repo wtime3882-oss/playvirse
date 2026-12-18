@@ -15,7 +15,7 @@ const String zegoAppSign = '';
 
 bool get isSupabaseReady => supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 
-String _firstLetter(String text) {
+String firstLetter(String text) {
   final trimmed = text.trim();
   return trimmed.isEmpty ? 'P' : trimmed.substring(0, 1).toUpperCase();
 }
@@ -23,10 +23,10 @@ String _firstLetter(String text) {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const PlayvirseApp());
-  unawaited(_initServices());
+  unawaited(initServices());
 }
 
-Future<void> _initServices() async {
+Future<void> initServices() async {
   try {
     await MobileAds.instance.initialize();
   } catch (e) {
@@ -67,22 +67,22 @@ class PlayvirseHomeShell extends StatefulWidget {
   const PlayvirseHomeShell({super.key});
 
   @override
-  State<PlayvirseHomeShell> createState() => _PlayvirseHomeShellState();
+  State<PlayvirseHomeShell> createState() => PlayvirseHomeShellState();
 }
 
-class _PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
-  int _tabIndex = 0;
-  int _coins = 100;
-  AvatarStyle _avatar = const AvatarStyle();
-  late String _playerName = 'Player_${1000 + Random().nextInt(9000)}';
-  late final String _playerId = 'pv_${_playerName.toLowerCase()}';
-  bool _syncing = false;
-  RewardedAd? _rewardedAd;
-  bool _loadingAd = false;
-  static const String _testAdId = 'ca-app-pub-3940256099942544/5224354917';
+class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
+  int tabIndex = 0;
+  int coins = 100;
+  AvatarStyle avatar = const AvatarStyle();
+  late String playerName = 'Player_${1000 + Random().nextInt(9000)}';
+  late final String playerId = 'pv_${playerName.toLowerCase()}';
+  bool syncing = false;
+  RewardedAd? rewardedAd;
+  bool loadingAd = false;
+  static const String testAdId = 'ca-app-pub-3940256099942544/5224354917';
 
-  final TextEditingController _postCtrl = TextEditingController();
-  final List<SquarePostItem> _posts = [
+  final TextEditingController postCtrl = TextEditingController();
+  final List<SquarePostItem> posts = [
     const SquarePostItem(
       id: 'p1',
       authorName: 'Aarav',
@@ -99,7 +99,7 @@ class _PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
     ),
   ];
 
-  final List<(String, String, String)> _chats = const [
+  final List<(String, String, String)> chats = const [
     ('Aarav', 'Agla Spy round start karein?', 'Now'),
     ('Meera', 'Rose gift ke liye thanks!', '8m'),
     ('Rohan', 'Raat 9 baje mic party room me milte hain.', '1h'),
@@ -108,47 +108,47 @@ class _PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
   @override
   void initState() {
     super.initState();
-    _loadAd();
-    _syncCloud();
+    loadAd();
+    syncCloud();
   }
 
-  Future<void> _syncCloud() async {
+  Future<void> syncCloud() async {
     if (!isSupabaseReady) return;
-    if (mounted) setState(() => _syncing = true);
+    if (mounted) setState(() => syncing = true);
     try {
       final db = Supabase.instance.client;
       final row = await db
           .from('profiles')
           .select('coins, display_name')
-          .eq('id', _playerId)
+          .eq('id', playerId)
           .maybeSingle();
       if (row == null) {
         await db.from('profiles').insert({
-          'id': _playerId,
-          'display_name': _playerName,
-          'coins': _coins,
+          'id': playerId,
+          'display_name': playerName,
+          'coins': coins,
         });
       } else if (mounted) {
         setState(() {
-          _coins = (row['coins'] as int?) ?? _coins;
-          _playerName = (row['display_name'] as String?) ?? _playerName;
+          coins = (row['coins'] as int?) ?? coins;
+          playerName = (row['display_name'] as String?) ?? playerName;
         });
       }
     } catch (e) {
       debugPrint('Supabase sync error: $e');
     } finally {
-      if (mounted) setState(() => _syncing = false);
+      if (mounted) setState(() => syncing = false);
     }
   }
 
-  Future<void> _saveCoins(int nextCoins) async {
+  Future<void> saveCoins(int nextCoins) async {
     final safeCoins = nextCoins < 0 ? 0 : nextCoins;
-    if (mounted) setState(() => _coins = safeCoins);
+    if (mounted) setState(() => coins = safeCoins);
     if (!isSupabaseReady) return;
     try {
       await Supabase.instance.client.from('profiles').upsert({
-        'id': _playerId,
-        'display_name': _playerName,
+        'id': playerId,
+        'display_name': playerName,
         'coins': safeCoins,
       });
     } catch (e) {
@@ -156,65 +156,65 @@ class _PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
     }
   }
 
-  void _loadAd() {
-    if (_loadingAd) return;
-    _loadingAd = true;
+  void loadAd() {
+    if (loadingAd) return;
+    loadingAd = true;
     RewardedAd.load(
-      adUnitId: _testAdId,
+      adUnitId: testAdId,
       request: const AdRequest(),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
         onAdLoaded: (ad) {
-          _rewardedAd = ad;
-          _loadingAd = false;
+          rewardedAd = ad;
+          loadingAd = false;
         },
-        onAdFailedToLoad: (_) {
-          _rewardedAd = null;
-          _loadingAd = false;
+        onAdFailedToLoad: (error) {
+          rewardedAd = null;
+          loadingAd = false;
         },
       ),
     );
   }
 
-  void _watchAd() {
-    final ad = _rewardedAd;
+  void watchAd() {
+    final ad = rewardedAd;
     if (ad == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Ad load ho raha hai, thodi der baad try karein.')),
       );
-      _loadAd();
+      loadAd();
       return;
     }
     ad.fullScreenContentCallback = FullScreenContentCallback(
       onAdDismissedFullScreenContent: (a) {
         a.dispose();
-        _rewardedAd = null;
-        _loadAd();
+        rewardedAd = null;
+        loadAd();
       },
-      onAdFailedToShowFullScreenContent: (a, _) {
+      onAdFailedToShowFullScreenContent: (a, error) {
         a.dispose();
-        _rewardedAd = null;
-        _loadAd();
+        rewardedAd = null;
+        loadAd();
       },
     );
-    ad.show(onUserEarnedReward: (_, __) => _saveCoins(_coins + 50));
+    ad.show(onUserEarnedReward: (adView, reward) => saveCoins(coins + 50));
   }
 
-  Future<void> _openGame(PartyGameItem game) async {
+  Future<void> openGame(PartyGameItem game) async {
     if (game.id == 'spy') {
       final updatedCoins = await Navigator.push<int>(
         context,
         MaterialPageRoute<int>(
-          builder: (_) => SpyGameScreen(
-            playerName: _playerName,
-            initialCoins: _coins,
+          builder: (ctx) => SpyGameScreen(
+            playerName: playerName,
+            initialCoins: coins,
           ),
         ),
       );
-      if (updatedCoins != null) await _saveCoins(updatedCoins);
+      if (updatedCoins != null) await saveCoins(updatedCoins);
       return;
     }
     if (game.id == 'quiz') {
-      await _openRoom(kVoiceRooms.first);
+      await openRoom(kVoiceRooms.first);
       return;
     }
     if (!mounted) return;
@@ -223,31 +223,31 @@ class _PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
     );
   }
 
-  Future<void> _openRoom(VoiceRoomItem room) async {
+  Future<void> openRoom(VoiceRoomItem room) async {
     final updatedCoins = await Navigator.push<int>(
       context,
       MaterialPageRoute<int>(
-        builder: (_) => PartyRoomScreen(
+        builder: (ctx) => PartyRoomScreen(
           room: room,
-          playerId: _playerId,
-          playerName: _playerName,
-          avatar: _avatar,
-          initialCoins: _coins,
+          playerId: playerId,
+          playerName: playerName,
+          avatar: avatar,
+          initialCoins: coins,
         ),
       ),
     );
-    if (updatedCoins != null) await _saveCoins(updatedCoins);
+    if (updatedCoins != null) await saveCoins(updatedCoins);
   }
 
-  Future<void> _customizeAvatar() async {
-    final next = await showAvatarCustomizerDialog(context, _avatar);
+  Future<void> customizeAvatar() async {
+    final next = await showAvatarCustomizerDialog(context, avatar);
     if (next != null && mounted) {
-      setState(() => _avatar = next);
+      setState(() => avatar = next);
     }
   }
 
-  void _editName() {
-    final ctrl = TextEditingController(text: _playerName);
+  void editName() {
+    final ctrl = TextEditingController(text: playerName);
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -260,8 +260,8 @@ class _PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
             onPressed: () {
               final v = ctrl.text.trim();
               if (v.isNotEmpty) {
-                setState(() => _playerName = v);
-                _saveCoins(_coins);
+                setState(() => playerName = v);
+                saveCoins(coins);
               }
               Navigator.pop(ctx);
             },
@@ -272,16 +272,16 @@ class _PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
     ).whenComplete(ctrl.dispose);
   }
 
-  void _publishPost() {
-    final text = _postCtrl.text.trim();
+  void publishPost() {
+    final text = postCtrl.text.trim();
     if (text.isEmpty) return;
-    _postCtrl.clear();
+    postCtrl.clear();
     setState(() {
-      _posts.insert(
+      posts.insert(
         0,
         SquarePostItem(
           id: 'p_${DateTime.now().millisecondsSinceEpoch}',
-          authorName: _playerName,
+          authorName: playerName,
           timeAgo: 'Just now',
           caption: text,
           likes: 0,
@@ -292,13 +292,13 @@ class _PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
 
   @override
   void dispose() {
-    _rewardedAd?.dispose();
-    _postCtrl.dispose();
+    rewardedAd?.dispose();
+    postCtrl.dispose();
     super.dispose();
   }
 
-  Widget _buildHeader() {
-    final coinText = _syncing ? '...' : '$_coins';
+  Widget buildHeader() {
+    final coinText = syncing ? '...' : '$coins';
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -312,21 +312,25 @@ class _PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
       child: Row(
         children: [
           GestureDetector(
-            onTap: _customizeAvatar,
-            child: AvatarBadge(style: _avatar, radius: 24),
+            onTap: customizeAvatar,
+            child: AvatarBadge(style: avatar, radius: 24),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: GestureDetector(
-              onTap: _editName,
+              onTap: editName,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _playerName,
+                    playerName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   ),
                   Text(
                     isSupabaseReady ? 'Lv.1 • Cloud Sync ON' : 'Lv.1 • Avatar tap karein',
@@ -344,5 +348,4 @@ class _PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
               border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.7)),
             ),
             child: Row(
-              children: [
-                
+              
