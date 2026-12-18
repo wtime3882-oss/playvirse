@@ -187,13 +187,13 @@ jobs:
                       content = gradle_file.read_text(encoding="utf-8", errors="ignore")
                       updated = re.sub(r'\bjcenter\s*\(\s*\)', 'mavenCentral()', content)
                       updated = re.sub(
-                          r'^(\s*compileSdkVersion)\s+\d+\s*$',
+                          r'^(\s*compileSdkVersion)\s+[^\r\n]+$',
                           r'\1 37',
                           updated,
                           flags=re.MULTILINE,
                       )
                       updated = re.sub(
-                          r'^(\s*compileSdk)\s*=?\s*\d+\s*$',
+                          r'^(\s*compileSdk)\s*=?\s*[^\r\n]+$',
                           r'\1 = 37' if gradle_file.suffix == ".kts" else r'\1 37',
                           updated,
                           flags=re.MULTILINE,
