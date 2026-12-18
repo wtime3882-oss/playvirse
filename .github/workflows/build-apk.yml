@@ -225,7 +225,7 @@ jobs:
 
       - name: Build release APK
         run: |
-          flutter build apk --release -- -x lintVitalRelease -x lintVitalAnalyzeRelease
+          flutter build apk --release 
           test -s build/app/outputs/flutter-apk/app-release.apk
 
       - name: Upload APK artifact
