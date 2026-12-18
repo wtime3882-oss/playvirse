@@ -15,10 +15,7 @@ const String zegoAppSign = '';
 
 bool get isSupabaseReady => supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 
-String firstLetter(String text) {
-  final trimmed = text.trim();
-  return trimmed.isEmpty ? 'P' : trimmed.substring(0, 1).toUpperCase();
-}
+String firstChar(String s) => s.trim().isEmpty ? 'P' : s.trim()[0].toUpperCase();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -53,10 +50,7 @@ class PlayvirseApp extends StatelessWidget {
         useMaterial3: true,
         brightness: Brightness.dark,
         scaffoldBackgroundColor: const Color(0xFF140F2D),
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF8B5CF6),
-          brightness: Brightness.dark,
-        ),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8B5CF6), brightness: Brightness.dark),
       ),
       home: const PlayvirseHomeShell(),
     );
@@ -80,26 +74,12 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
   RewardedAd? rewardedAd;
   bool loadingAd = false;
   static const String testAdId = 'ca-app-pub-3940256099942544/5224354917';
-
   final TextEditingController postCtrl = TextEditingController();
   final List<SquarePostItem> posts = [
-    const SquarePostItem(
-      id: 'p1',
-      authorName: 'Aarav',
-      timeAgo: '2m ago',
-      caption: "Who's the Spy room open hai, 2 seats khali hain!",
-      likes: 12,
-    ),
-    const SquarePostItem(
-      id: 'p2',
-      authorName: 'Meera',
-      timeAgo: '15m ago',
-      caption: 'GK Rapid Fire me aaj 6/6 sahi jawab diye.',
-      likes: 19,
-    ),
+    const SquarePostItem(id: 'p1', authorName: 'Aarav', timeAgo: '2m ago', caption: "Who's the Spy room open hai!", likes: 12),
+    const SquarePostItem(id: 'p2', authorName: 'Meera', timeAgo: '15m ago', caption: 'GK Rapid Fire me 6/6 sahi jawab!', likes: 19),
   ];
-
-  final List<(String, String, String)> chats = const [
+  static const List<(String, String, String)> chats = [
     ('Aarav', 'Agla Spy round start karein?', 'Now'),
     ('Meera', 'Rose gift ke liye thanks!', '8m'),
     ('Rohan', 'Raat 9 baje mic party room me milte hain.', '1h'),
@@ -117,17 +97,9 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
     if (mounted) setState(() => syncing = true);
     try {
       final db = Supabase.instance.client;
-      final row = await db
-          .from('profiles')
-          .select('coins, display_name')
-          .eq('id', playerId)
-          .maybeSingle();
+      final row = await db.from('profiles').select('coins, display_name').eq('id', playerId).maybeSingle();
       if (row == null) {
-        await db.from('profiles').insert({
-          'id': playerId,
-          'display_name': playerName,
-          'coins': coins,
-        });
+        await db.from('profiles').insert({'id': playerId, 'display_name': playerName, 'coins': coins});
       } else if (mounted) {
         setState(() {
           coins = (row['coins'] as int?) ?? coins;
@@ -142,15 +114,11 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
   }
 
   Future<void> saveCoins(int nextCoins) async {
-    final safeCoins = nextCoins < 0 ? 0 : nextCoins;
-    if (mounted) setState(() => coins = safeCoins);
+    final safe = nextCoins < 0 ? 0 : nextCoins;
+    if (mounted) setState(() => coins = safe);
     if (!isSupabaseReady) return;
     try {
-      await Supabase.instance.client.from('profiles').upsert({
-        'id': playerId,
-        'display_name': playerName,
-        'coins': safeCoins,
-      });
+      await Supabase.instance.client.from('profiles').upsert({'id': playerId, 'display_name': playerName, 'coins': safe});
     } catch (e) {
       debugPrint('Supabase save error: $e');
     }
@@ -167,7 +135,7 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
           rewardedAd = ad;
           loadingAd = false;
         },
-        onAdFailedToLoad: (error) {
+        onAdFailedToLoad: (err) {
           rewardedAd = null;
           loadingAd = false;
         },
@@ -178,9 +146,7 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
   void watchAd() {
     final ad = rewardedAd;
     if (ad == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ad load ho raha hai, thodi der baad try karein.')),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ad load ho raha hai, thodi der baad try karein.')));
       loadAd();
       return;
     }
@@ -190,7 +156,7 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
         rewardedAd = null;
         loadAd();
       },
-      onAdFailedToShowFullScreenContent: (a, error) {
+      onAdFailedToShowFullScreenContent: (a, err) {
         a.dispose();
         rewardedAd = null;
         loadAd();
@@ -201,16 +167,8 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
 
   Future<void> openGame(PartyGameItem game) async {
     if (game.id == 'spy') {
-      final updatedCoins = await Navigator.push<int>(
-        context,
-        MaterialPageRoute<int>(
-          builder: (ctx) => SpyGameScreen(
-            playerName: playerName,
-            initialCoins: coins,
-          ),
-        ),
-      );
-      if (updatedCoins != null) await saveCoins(updatedCoins);
+      final res = await Navigator.push<int>(context, MaterialPageRoute<int>(builder: (ctx) => SpyGameScreen(playerName: playerName, initialCoins: coins)));
+      if (res != null) await saveCoins(res);
       return;
     }
     if (game.id == 'quiz') {
@@ -218,32 +176,17 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
       return;
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${game.title} agle update me add hoga!')),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${game.title} agle update me add hoga!')));
   }
 
   Future<void> openRoom(VoiceRoomItem room) async {
-    final updatedCoins = await Navigator.push<int>(
-      context,
-      MaterialPageRoute<int>(
-        builder: (ctx) => PartyRoomScreen(
-          room: room,
-          playerId: playerId,
-          playerName: playerName,
-          avatar: avatar,
-          initialCoins: coins,
-        ),
-      ),
-    );
-    if (updatedCoins != null) await saveCoins(updatedCoins);
+    final res = await Navigator.push<int>(context, MaterialPageRoute<int>(builder: (ctx) => PartyRoomScreen(room: room, playerId: playerId, playerName: playerName, avatar: avatar, initialCoins: coins)));
+    if (res != null) await saveCoins(res);
   }
 
   Future<void> customizeAvatar() async {
     final next = await showAvatarCustomizerDialog(context, avatar);
-    if (next != null && mounted) {
-      setState(() => avatar = next);
-    }
+    if (next != null && mounted) setState(() => avatar = next);
   }
 
   void editName() {
@@ -276,18 +219,7 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
     final text = postCtrl.text.trim();
     if (text.isEmpty) return;
     postCtrl.clear();
-    setState(() {
-      posts.insert(
-        0,
-        SquarePostItem(
-          id: 'p_${DateTime.now().millisecondsSinceEpoch}',
-          authorName: playerName,
-          timeAgo: 'Just now',
-          caption: text,
-          likes: 0,
-        ),
-      );
-    });
+    setState(() => posts.insert(0, SquarePostItem(id: 'p_${DateTime.now().millisecondsSinceEpoch}', authorName: playerName, timeAgo: 'Just now', caption: text, likes: 0)));
   }
 
   @override
@@ -297,55 +229,54 @@ class PlayvirseHomeShellState extends State<PlayvirseHomeShell> {
     super.dispose();
   }
 
-  Widget buildHeader() {
-    final coinText = syncing ? '...' : '$coins';
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF4C1D95), Color(0xFF7E22CE), Color(0xFFDB2777)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: customizeAvatar,
-            child: AvatarBadge(style: avatar, radius: 24),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: GestureDetector(
-              onTap: editName,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    playerName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  Text(
-                    isSupabaseReady ? 'Lv.1 • Cloud Sync ON' : 'Lv.1 • Avatar tap karein',
-                    style: const TextStyle(fontSize: 12, color: Colors.white70),
-                  ),
-                ],
-              ),
-            ),
-          ),
+  Widget buildRoomsList() {
+    return Column(
+      children: [
+        for (final r in kVoiceRooms)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.black38,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.7)),
-            ),
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: const Color(0xFF211A44), borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white12)),
             child: Row(
-              
+              children: [
+                Container(width: 46, height: 46, decoration: BoxDecoration(gradient: LinearGradient(colors: [r.startColor, r.endColor]), borderRadius: BorderRadius.circular(14)), child: const Icon(Icons.mic, color: Colors.white)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                      Text('Host: ${r.hostName} • ${r.activeSeats}/${r.maxSeats} Seats', style: const TextStyle(fontSize: 12, color: Colors.white60)),
+                    ],
+                  ),
+                ),
+                FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFFEC4899)), onPressed: () => openRoom(r), child: const Text('Join')),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF1A123B), Color(0xFF110C26)], begin: Alignment.topCenter, end: Alignment.bottomCenter)),
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF4C1D95), Color(0xFF7E22CE), Color(0xFFDB2777)]), borderRadius: BorderRadius.circular(22)),
+                child: Row(
+                  children: [
+                    GestureDetector(onTap: customizeAvatar, child: AvatarBadge(style: avatar, radius: 24)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: editName,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          
